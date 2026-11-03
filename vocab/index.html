@@ -155,6 +155,7 @@ button{cursor:pointer}
       <div class="days" id="days"></div>
       <div class="legend"><span><i style="background:var(--done-soft)"></i>끝낸 Day</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>다음 세트</span></div>
       <div class="acts"><button class="btn" id="startPicked" type="button" disabled>선택한 Day로 시험</button><button class="sub-btn" id="clearPick" type="button" style="flex:0 0 auto;height:54px">선택 해제</button></div>
+      <button class="sub-btn" id="markDone" type="button" disabled>선택한 Day 완료로 표시</button>
     </section>
   </div>
 
@@ -182,7 +183,7 @@ button{cursor:pointer}
       <div class="muted" id="dNote"></div>
     </section>
     <ul class="wrongs" id="dWrongs"></ul>
-    <div class="stack"><button class="btn" id="nextSet" type="button" hidden>다음 세트 바로 시작</button><button class="btn" id="retryWrong" type="button">틀린 것만 다시 풀기</button><button class="ghost" id="toHome" type="button">처음으로</button></div>
+    <div class="stack"><button class="btn" id="nextSet" type="button" hidden>다음 세트 바로 시작</button><button class="btn" id="retryWrong" type="button">틀린 것만 다시 풀기</button><button class="sub-btn" id="markSet" type="button" hidden>이 세트 완료로 표시</button><button class="ghost" id="toHome" type="button">처음으로</button></div>
   </div>
 </div>
 
@@ -198,6 +199,7 @@ let db=null;
 let words=[];                      // {n,w,m,day}
 let stats={};                      // n -> {c:맞힌 수, x:틀린 수, last:1|0}
 let best={};                       // 'd1-2' -> 최고 점수(%)
+const clone=o=>JSON.parse(JSON.stringify(o||{}));   // db에서 읽은 값은 고칠 수 없는 사본이라 복사해서 쓴다
 let cleared={};                    // Day -> 끝낸 날짜 (세트를 틀린 것까지 다 맞히면)
 let picked=new Set();
 let Q=null;                        // 진행 중인 시험
@@ -221,9 +223,21 @@ function kind(m){
 /* 마지막으로 끝낸 Day 다음 세트. 날짜와 상관없이 끝내는 대로 넘어간다 */
 function nextSet(){
   const last=Math.max(0,...Object.keys(cleared).map(Number));
-  let k=Math.floor(Math.max(0,last-1)/PER_DAY);
-  if(setDays(k).every(d=>cleared[d]))k++;
-  return k<sets()?{k,days:setDays(k)}:null;
+  for(let k=Math.floor(Math.max(0,last-1)/PER_DAY);k<sets();k++){
+    const d=setDays(k).filter(x=>!cleared[x]);
+    if(d.length)return {k,days:d};
+  }
+  return null;
+}
+async function persist(){
+  if(!db)return false;
+  try{await db.doc('progress/main').set({stats,best,cleared,updatedAt:new Date().toISOString()});return true}
+  catch(e){setStatus('기록을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',true);return false}
+}
+async function markCleared(days,on){
+  days.forEach(d=>{if(on){if(!cleared[d])cleared[d]=today()}else delete cleared[d]});
+  const ok=await persist();
+  if(ok)setStatus(on?`Day ${days.join('·')} 완료로 표시했어요`:`Day ${days.join('·')} 완료를 해제했어요`);
 }
 function setKey(days){return 'd'+days.join('-')}
 function dayAcc(d){
@@ -249,6 +263,9 @@ function renderHome(){
     return `<button type="button" class="day${todayDays.has(d)?' today-set':''}${cleared[d]?' cleared':''}" data-day="${d}" aria-pressed="${picked.has(d)}"><b>${d}</b><small>${cleared[d]?'✓':''}${a==null?'':(cleared[d]?' ':'')+a+'%'}</small></button>`}).join('');
   $('#pickCount').textContent=picked.size?`Day ${[...picked].sort((a,b)=>a-b).join(', ')} · ${picked.size*30}문제`:'여러 개를 고를 수 있어요';
   $('#startPicked').disabled=!picked.size||!words.length;
+  const allDone=picked.size>0&&[...picked].every(d=>cleared[d]);
+  $('#markDone').disabled=!picked.size;
+  $('#markDone').textContent=allDone?'선택한 Day 완료 해제':'선택한 Day 완료로 표시';
   const wl=wrongList();
   $('#wrongCount').textContent=wl.length+'단어';
   $('#startWrong').disabled=!wl.length;
@@ -301,12 +318,14 @@ async function finish(quit){
   $('#dWrongs').innerHTML=Q.wrong.length?Q.wrong.map(w=>`<li><b lang="en">${esc(w.w)}</b><span>${esc(w.m)}</span></li>`).join(''):(total?'<li><b>모두 맞혔어요</b><span>틀린 단어가 없어요.</span></li>':'');
   $('#retryWrong').hidden=!Q.wrong.length;
   $('#nextSet').hidden=true;
+  $('#markSet').hidden=!(Q.setDays&&Q.setDays.some(d=>!cleared[d]));
   const sd=Q.setDays&&Q.setDays.join('·');
   if(!quit&&Q.setDays&&!Q.wrong.length){
     Q.setDays.forEach(d=>{if(!cleared[d])cleared[d]=today()});
     const n=nextSet();
     $('#dNote').textContent=`Day ${sd} 끝! `+(n?`다음은 Day ${n.days.join('·')}`:'모든 Day를 끝냈어요');
     $('#nextSet').hidden=!n;
+    $('#markSet').hidden=true;
   }else if(!quit&&Q.setDays&&Q.wrong.length){
     $('#dNote').textContent+=` · 틀린 ${Q.wrong.length}개를 다시 풀어 다 맞히면 Day ${sd} 끝`;
   }
@@ -315,16 +334,17 @@ async function finish(quit){
   Object.entries(Q.answers).forEach(([n,ok])=>{const s=stats[n]||{c:0,x:0,last:null};stats[n]={c:s.c+(ok?1:0),x:s.x+(ok?0:1),last:ok}});
   if(!quit&&Q.key&&(best[Q.key]==null||pct>best[Q.key]))best[Q.key]=pct;
   if(!db){setStatus('저장소에 연결되지 않아 기록을 남기지 못했어요.',true);return}
+  if(!(await persist()))return;
   try{
-    await db.doc('progress/main').set({stats,best,cleared,updatedAt:new Date().toISOString()});
     await db.collection('sessions').add({at:new Date().toISOString(),date:today(),label:Q.label,days:Q.days,right:Q.right,total,quit:!!quit});
     setStatus('기록을 저장했어요');
-  }catch(e){setStatus('기록을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.',true)}
+  }catch(e){setStatus('시험 기록을 저장하지 못했어요.',true)}
 }
 
 /* ---------- 이벤트 ---------- */
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;const d=Number(b.dataset.day);picked.has(d)?picked.delete(d):picked.add(d);renderHome()});
 $('#clearPick').addEventListener('click',()=>{picked.clear();renderHome()});
+$('#markDone').addEventListener('click',async()=>{const days=[...picked].sort((a,b)=>a-b);const on=!days.every(d=>cleared[d]);await markCleared(days,on);picked.clear();renderHome()});
 function startNext(){const t=nextSet();if(!t)return;start(words.filter(w=>t.days.includes(w.day)),'Day '+t.days.join(' · '),setKey(t.days),t.days)}
 $('#startToday').addEventListener('click',startNext);
 $('#nextSet').addEventListener('click',startNext);
@@ -334,6 +354,7 @@ $('#choices').addEventListener('click',e=>{const b=e.target.closest('.choice');i
 $('#next').addEventListener('click',next);
 $('#quit').addEventListener('click',()=>{clearTimeout(advanceTimer);finish(true)});
 $('#retryWrong').addEventListener('click',()=>{const w=Q.wrong.slice();start(w,'틀린 것 다시',null,null,Q.setDays)});
+$('#markSet').addEventListener('click',async()=>{if(!Q||!Q.setDays)return;await markCleared(Q.setDays,true);const n=nextSet();$('#markSet').hidden=true;$('#dNote').textContent=`Day ${Q.setDays.join('·')} 끝! `+(n?`다음은 Day ${n.days.join('·')}`:'모든 Day를 끝냈어요');$('#nextSet').hidden=!n});
 $('#toHome').addEventListener('click',()=>{show('#home');renderHome()});
 document.addEventListener('keydown',e=>{
   if($('#quiz').hidden||e.target.closest('input'))return;
@@ -349,7 +370,7 @@ renderHome();
   try{
     const [ws,pg]=await Promise.all([db.collection('words').get(),db.doc('progress/main').get()]);
     words=ws.docs.flatMap(d=>{const x=d.data();return (x.words||[]).map(w=>({...w,day:x.day}))}).sort((a,b)=>a.n-b.n);
-    if(pg.exists){const p=pg.data();stats=p.stats||{};best=p.best||{};cleared=p.cleared||{}}
+    if(pg.exists){const p=pg.data();stats=clone(p.stats);best=clone(p.best);cleared=clone(p.cleared)}
     if(words.length)DAYS=Math.max(...words.map(w=>w.day));
     $('#subLine').textContent=`Word Master 하이스트 · ${words.length}단어`;
     setStatus(words.length?`${words.length}단어를 불러왔어요`:'단어가 아직 없어요.',!words.length);

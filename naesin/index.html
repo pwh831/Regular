@@ -256,7 +256,7 @@ renderHome();
   try{
     const [us,pg]=await Promise.all([db.collection('units').get(),db.doc('progress/main').get()]);
     units=us.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(a.order||0)-(b.order||0));
-    if(pg.exists){const p=pg.data();stats=p.stats||{};best=p.best||{}}
+    if(pg.exists){const p=pg.data();stats=JSON.parse(JSON.stringify(p.stats||{}));best=JSON.parse(JSON.stringify(p.best||{}))}
     const n=units.reduce((a,u)=>a+u.words.length,0);
     setStatus(units.length?`${units.length}개 단원 · ${n}단어를 불러왔어요`:'단원이 아직 없어요.',!units.length);
     renderHome();
