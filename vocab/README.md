@@ -3,10 +3,10 @@
 Word Master 하이스트 Day 1–50(1500단어, 책 전체)을 보고 **보기 없이 뜻을 떠올려 쓰는** 시험.
 
 - 앱: https://claude.ai/artifact/StK4zvRCC7kfHcVPJtjmHD (본인만 열 수 있음)
-- 날짜와 상관없이 진도대로: 다음 세트(Day 2개, 60단어)나 Day 하나씩. 끝내면 바로 다음 세트로 넘어가고, 하루에 몇 세트든 가능
+- 날짜와 상관없이 진도대로 Day 하나씩(30단어). 끝내면 바로 다음 Day로 넘어가고, 하루에 몇 Day든 가능. 여러 Day를 묶어 보려면 "Day 골라서 보기"
 - 전에는 5지선다였는데, 보기를 보면 어렴풋이 아는 단어도 맞아 버려서 없앴다
 
-## 한 세트의 순서
+## 한 Day의 순서
 
 1. **뜻 쓰기** — 단어를 보고 한국어 뜻을 써서 Enter. 단어가 뜬 때부터 첫 글자를 칠 때까지 시간을 재고, 정한 시간(3·4·6초, 끄기)을 넘기면 맞아도 "느림"
 2. **문장 속 뜻** — 못 쓴 단어를 문장에서 다시 만난다. 모자라면 뜻이 여럿인 단어로 채움. Day마다 5–10문장이고 건너뛸 수 있음
@@ -33,12 +33,12 @@ Word Master 하이스트 Day 1–50(1500단어, 책 전체)을 보고 **보기 �
 - `examples/dayNN`: `{day, items: [{n, s, g, t}]}` — `s` 영어 문장(묻는 말은 `*별표*`), `g` 그 문장에서의 뜻(쉼표로 여럿), `t` 해석
 - `progress/main`
   - `stats: {n: {c, x, last, d}}` — `last`는 처음에 바로 썼으면 1, `d`는 답한 날짜
-  - `cleared: {Day: 끝낸 날짜}`, `typed: {Day: 쓰기로 끝낸 날짜}` — 다음 세트는 `cleared`의 가장 큰 Day 다음
+  - `cleared: {Day: 끝낸 날짜}`, `typed: {Day: 쓰기로 끝낸 날짜}` — 다음 차례는 `cleared`에 없는 첫 Day
   - `same: {n: [인정된 비슷한 말]}`
   - `best` — 옛 5지선다 점수, 안 씀
 - `sessions/*`: `{at, date, label, days, mode: "write", right, slow, vague, total, sec, quit}` — `mode`가 없으면 옛 5지선다 기록
 - `settings/main`: `{totalDays}` — 들어 있는 마지막 Day(지금 50) (`startDate`는 옛 날짜 일정의 흔적, 안 씀)
 
-진도는 바뀐 칸만 합쳐서 저장한다(`update`). 완료 해제만 최신 문서를 다시 읽고 통째로 쓴다.
+진도는 바뀐 칸만 합쳐서 저장한다(`update`, 빈 칸은 보내지 않음). 완료 해제만 최신 문서를 다시 읽고 통째로 쓴다.
 
-영단어는 복습 플래너에 넣지 않는다. 공부 홈이 `progress/main.cleared`로 다음 세트와 오늘 끝낸 Day 수를, `stats`의 `last`로 정답률을 보여 준다.
+영단어는 복습 플래너에 넣지 않는다. 공부 홈이 `progress/main.cleared`로 다음 Day와 오늘 끝낸 Day 수를, `stats`의 `last`로 정답률을 보여 준다.

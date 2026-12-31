@@ -1,5 +1,5 @@
 <title>영단어 시험</title>
-<meta name="claude:search" content="영단어를 보고 보기 없이 뜻을 직접 쓰는 단어 시험. 뜻 쓰기, 문장 속 뜻, 못 쓴 단어 다시 쓰기의 세 단계로 한 세트를 끝내고 다음 Day로 넘어간다. 흰 카드에 남색 버튼을 쓴 단어장·암기 카드 앱.">
+<meta name="claude:search" content="영단어를 보고 보기 없이 뜻을 직접 쓰는 단어 시험. 뜻 쓰기, 문장 속 뜻, 못 쓴 단어 다시 쓰기의 세 단계로 Day 하나씩 끝내고 다음 Day로 넘어간다. 흰 카드에 남색 버튼을 쓴 단어장·암기 카드 앱.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
@@ -64,7 +64,7 @@ button{cursor:pointer}
 .bar i{display:block;height:100%;border-radius:999px;background:var(--accent);transition:width .25s}
 .stack{display:flex;flex-direction:column;gap:8px}
 
-/* 다음 세트 */
+/* 다음 차례 */
 .big{font-size:34px;font-weight:700;letter-spacing:-1px;line-height:1.1;font-variant-numeric:tabular-nums}
 .steps{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:7px;counter-reset:s}
 .steps li{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text);line-height:1.4}
@@ -187,7 +187,7 @@ button{cursor:pointer}
     </section>
 
     <section class="card" aria-labelledby="h-today">
-      <h2 id="h-today" style="color:var(--muted);font-weight:500;font-size:14px">다음 세트</h2>
+      <h2 id="h-today" style="color:var(--muted);font-weight:500;font-size:14px">다음 차례</h2>
       <div class="big" id="todayDays">Day –</div>
       <div class="muted" id="todayNote" hidden></div>
       <ol class="steps" id="steps">
@@ -195,10 +195,7 @@ button{cursor:pointer}
         <li><span><b>문장 속 뜻</b> · 못 쓴 단어를 문장에서 다시 봐요</span></li>
         <li><span><b>다시 쓰기</b> · 못 쓴 단어만, 다 쓸 때까지</span></li>
       </ol>
-      <div class="stack">
-        <button class="btn" id="startToday" type="button" disabled>시작하기</button>
-        <button class="sub-btn" id="startOne" type="button" hidden></button>
-      </div>
+      <button class="btn" id="startToday" type="button" disabled>시작하기</button>
     </section>
 
     <section class="card" aria-label="전체 진도" style="padding:18px 20px;gap:12px">
@@ -215,7 +212,7 @@ button{cursor:pointer}
     <section class="card" aria-labelledby="h-days">
       <div class="row"><h2 id="h-days">Day 골라서 보기</h2><span class="muted" id="pickCount" style="font-size:13px"></span></div>
       <div class="days" id="days"></div>
-      <div class="legend"><span><i style="background:var(--done)"></i>쓰기로 끝낸 Day · 바로 쓴 비율</span><span><i style="background:var(--done-soft)"></i>고르기로 끝낸 Day</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>다음 세트</span></div>
+      <div class="legend"><span><i style="background:var(--done)"></i>쓰기로 끝낸 Day · 바로 쓴 비율</span><span><i style="background:var(--done-soft)"></i>고르기로 끝낸 Day</span><span><i style="box-shadow:inset 0 0 0 2px var(--accent)"></i>다음 차례</span></div>
       <div class="acts"><button class="btn" id="startPicked" type="button" disabled>선택한 Day로 시험</button><button class="sub-btn" id="clearPick" type="button" style="flex:0 0 auto;height:54px">선택 해제</button></div>
       <button class="sub-btn" id="markDone" type="button" disabled>선택한 Day 완료로 표시</button>
     </section>
@@ -264,7 +261,7 @@ button{cursor:pointer}
     <div class="stack"><button class="btn" id="goSent" type="button"></button><button class="sub-btn on-bg" id="goRetry" type="button"></button></div>
     <div class="muted" id="mNote" style="padding:0 4px" role="status"></div>
     <ul class="wrongs" id="mList"></ul>
-    <div class="stack"><button class="sub-btn on-bg" id="markSet" type="button">이 세트 완료로 표시</button><button class="ghost" id="midHome" type="button">처음으로 (이어서 할 수 있어요)</button></div>
+    <div class="stack"><button class="sub-btn on-bg" id="markSet" type="button">완료로 표시하고 끝내기</button><button class="ghost" id="midHome" type="button">처음으로 (이어서 할 수 있어요)</button></div>
   </div>
 
   <!-- 끝 화면 -->
@@ -274,7 +271,7 @@ button{cursor:pointer}
       <div class="score" id="dScore"></div>
       <div class="muted" id="dNote"></div>
     </section>
-    <div class="stack"><button class="btn" id="nextSet" type="button" hidden></button><button class="sub-btn on-bg" id="nextOne" type="button" hidden></button><button class="ghost" id="toHome" type="button">처음으로</button></div>
+    <div class="stack"><button class="btn" id="nextSet" type="button" hidden></button><button class="ghost" id="toHome" type="button">처음으로</button></div>
     <div class="muted" id="dListHead" style="padding:0 4px"></div>
     <ul class="wrongs" id="dList"></ul>
   </div>
@@ -417,7 +414,6 @@ function matchesHere(ans,g,m){
 }
 
 const $=s=>document.querySelector(s);
-const PER_DAY=2;                   // 한 세트 = Day 2개
 const SENT=[5,10];                 // 한 Day에 보여 줄 문장: 적어도 5개, 많아도 10개
 const NOTE_MAX=30;                 // 오답 노트 한 번에 보는 단어 수
 const FULL=5;                      // 다시 쓰기에 단어가 이보다 적으면 맞힌 단어를 섞는다
@@ -451,6 +447,8 @@ const unsaved=new Set();             // 아직 저장이 안 끝난 칸. 그사�
 function readProgress(d){P={stats:{},cleared:{},typed:{},same:{},...clone(d)};unsaved.forEach(x=>merge(P,clone(x)))}
 let writing=Promise.resolve();
 function save(patch){
+  patch=Object.fromEntries(Object.entries(patch).filter(([,v])=>Object.keys(v).length));   // 빈 칸을 보내 있던 기록을 비우는 일이 없게
+  if(!Object.keys(patch).length)return Promise.resolve(true);
   merge(P,clone(patch));unsaved.add(patch);
   const job=writing.then(async()=>{
     if(!db)throw new Error('no db');
@@ -482,15 +480,8 @@ async function markDays(days,on){
 }
 
 /* ---------- 처음 화면 ---------- */
-/* 마지막으로 끝낸 Day 다음 세트. 날짜와 상관없이 끝내는 대로 넘어간다 */
-function nextDays(){
-  const last=Math.max(0,...Object.keys(P.cleared).map(Number));
-  for(let k=Math.floor(Math.max(0,last-1)/PER_DAY);k*PER_DAY<DAYS;k++){
-    const d=[k*PER_DAY+1,k*PER_DAY+2].filter(x=>x<=DAYS&&!P.cleared[x]);
-    if(d.length)return d;
-  }
-  return null;
-}
+/* 다음 차례: 아직 안 끝낸 첫 Day. 날짜와 상관없이 끝내는 대로 하나씩 넘어간다 */
+function nextDay(){for(let d=1;d<=DAYS;d++)if(!P.cleared[d])return d;return null}
 /* 오답 노트: 처음에 바로 못 쓴 단어. 방금 본 단어는 외운 게 아니라서 다음 날부터 나온다 */
 function noteWords(){
   const t=today(),miss=words.filter(w=>P.stats[w.n]?.last===0);
@@ -502,27 +493,26 @@ function firstRate(d){
   return ws.length?Math.round(ws.filter(w=>P.stats[w.n].last).length/ws.length*100):null;
 }
 const total=days=>words.filter(w=>days.includes(w.day)).length;
+function renderToday(){
+  const t=today(),n=new Set([P.cleared,P.typed].flatMap(o=>Object.keys(o).filter(d=>o[d]===t))).size;
+  $('#todayDate').hidden=!words.length;$('#todayDate').textContent=`오늘 ${n} Day 끝냄`;
+}
 function renderHome(){
-  const t=nextDays(),d0=today(),on=!!words.length;
-  const doneToday=new Set([P.cleared,P.typed].flatMap(o=>Object.keys(o).filter(d=>o[d]===d0))).size;
-  $('#todayDate').textContent=on?`오늘 ${doneToday} Day 끝냄`:'';$('#todayDate').hidden=!on;
-  $('#todayDays').textContent=!on?'Day –':t?dayName(t):'끝!';
+  const t=nextDay(),on=!!words.length;
+  renderToday();
+  $('#todayDays').textContent=!on?'Day –':t?'Day '+t:'끝!';
   $('#todayNote').hidden=!!t;
   $('#todayNote').textContent=`Day 1–${DAYS}를 모두 끝냈어요. 오답 노트나 Day를 골라 다시 보세요.`;
   $('#steps').hidden=!t;
   $('#startToday').hidden=!t;$('#startToday').disabled=!on;
-  $('#startOne').hidden=!(t&&t.length>1&&on);
-  if(t){
-    $('#startToday').textContent=on?`시작하기 · ${total(t)}단어`:'시작하기';
-    $('#startOne').textContent=`Day ${t[0]}만 · ${total([t[0]])}단어`;
-  }
+  $('#startToday').textContent=on&&t?`시작하기 · ${total([t])}단어`:'시작하기';
   const n=Object.keys(P.cleared).length;
   $('#todayBar').style.width=n/DAYS*100+'%';
   $('#progLine').textContent=on?`${n} / ${DAYS} Day`:'';
   const box=$('#days');box.textContent='';
   for(let d=1;d<=DAYS;d++){
     const r=P.typed[d]?firstRate(d):null;
-    const b=el('button','day'+(t?.includes(d)?' today-set':'')+(P.typed[d]?' typed':P.cleared[d]?' cleared':''));
+    const b=el('button','day'+(d===t?' today-set':'')+(P.typed[d]?' typed':P.cleared[d]?' cleared':''));
     b.type='button';b.dataset.day=d;b.setAttribute('aria-pressed',picked.has(d));
     b.setAttribute('aria-label',`Day ${d}${P.typed[d]?`, 쓰기로 끝냄, 바로 쓴 비율 ${r}%`:P.cleared[d]?', 고르기로 끝냄':''}`);
     b.append(el('b',null,d));
@@ -835,12 +825,12 @@ function finish(byHand){
   return saved;
 }
 function showDone(){
-  const s=S,nx=nextDays();
+  const s=S,nx=nextDay();
+  renderToday();
   $('#h-done').textContent=s.days?`${dayName(s.days)} 끝!`:`${s.name} 끝!`;
   const sc=$('#dScore');sc.textContent='';sc.append(String(tally(s).ok||0),el('small',null,' / '+Object.keys(s.res).length));
   $('#dNote').textContent=`처음에 바로 떠올려 쓴 단어 · ${Math.max(1,Math.round(s.sec/60))}분`;
-  $('#nextSet').hidden=!nx;$('#nextOne').hidden=!(nx?.length>1);
-  if(nx){$('#nextSet').textContent=`다음 세트 바로 시작 · ${dayName(nx)}`;$('#nextOne').textContent=`Day ${nx[0]}만`}
+  $('#nextSet').hidden=!nx;if(nx)$('#nextSet').textContent=`Day ${nx} 바로 시작`;
   const w=s.all.filter(n=>s.res[n]&&s.res[n].g!=='ok');
   $('#dListHead').textContent=w.length?'처음에 바로 못 쓴 단어예요. 내일부터 오답 노트에 나와요.':'';
   const ul=$('#dList');ul.textContent='';ul.hidden=!w.length;
@@ -879,10 +869,8 @@ tap('#goRetry',beginRetry);
 tap('#markSet',()=>finish(true));
 tap('#midHome',goHome);
 tap('#toHome',goHome);
-tap('#nextSet',()=>startDays(nextDays()));
-tap('#nextOne',()=>startDays(nextDays()?.slice(0,1)));
-tap('#startToday',()=>startDays(nextDays()));
-tap('#startOne',()=>startDays(nextDays()?.slice(0,1)));
+tap('#nextSet',()=>startDays([nextDay()]));
+tap('#startToday',()=>startDays([nextDay()]));
 tap('#startPicked',()=>{startDays([...picked].sort((a,b)=>a-b));picked.clear()});
 tap('#startWrong',()=>start(noteWords().ready.slice(0,NOTE_MAX).map(w=>w.n),'오답 노트',null));
 tap('#resumeGo',()=>{S=S||local.get('vocab.s');resume()});

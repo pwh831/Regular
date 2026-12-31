@@ -118,13 +118,10 @@ def main(base, today, now):
     cause_name = {"concept": "개념을 몰라서", "confuse": "헷갈려서", "careless": "계산·실수", "time": "시간 부족", "misread": "문제를 잘못 읽음"}
     top_cause = max(causes, key=causes.get) if causes else None
 
-    # 영단어: 날짜와 상관없이 마지막으로 끝낸 Day 다음 세트
+    # 영단어: 날짜와 상관없이 아직 안 끝낸 첫 Day 하나
     total = vset.get("totalDays", 14)
     cleared = {int(d): v for d, v in (vprog.get("cleared") or {}).items()}
-    k = max(0, max(cleared, default=0) - 1) // 2
-    if all(d in cleared for d in (2 * k + 1, 2 * k + 2) if d <= total):
-        k += 1
-    vt = [d for d in (2 * k + 1, 2 * k + 2) if d <= total] if 2 * k + 1 <= total else None
+    vt = next((d for d in range(1, total + 1) if d not in cleared), None)
     vdone_today = sum(1 for v in cleared.values() if v == today)
     s7 = sum(1 for s in sessions.values() if s.get("date") and D(s["date"]) > t - dt.timedelta(days=7))
     stats = vprog.get("stats") or {}
@@ -132,7 +129,7 @@ def main(base, today, now):
     overall = round(sum(1 for v in seen if v.get("last")) / len(seen) * 100) if seen else None
     if vt:
         todo.insert(0, {"group": "first", "subject": "영어", "color": color_by_name.get("영어"),
-                        "title": "영단어 다음 세트 Day " + " · ".join(map(str, vt)),
+                        "title": f"영단어 Day {vt}",
                         "detail": f"오늘 {vdone_today} Day 끝냄 · 전체 {len(cleared)}/{total}",
                         "url": VOCAB, "app": "영단어"})
 
