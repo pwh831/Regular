@@ -183,7 +183,7 @@ button{cursor:pointer}
     <section class="card" id="resume" hidden aria-labelledby="h-resume">
       <div class="row"><h2 id="h-resume">하던 시험</h2><span class="muted" id="resumeInfo"></span></div>
       <div class="acts"><button class="btn" id="resumeGo" type="button">이어서 하기</button><button class="sub-btn" id="resumeDrop" type="button" style="flex:0 0 auto;height:54px">버리기</button></div>
-      <div class="muted" style="font-size:13px">다른 시험을 시작하면 이 시험은 지워져요.</div>
+      <div class="muted" style="font-size:13px">다른 시험을 시작하면 이 시험은 지워지고, 푼 단어 기록만 남아요.</div>
     </section>
 
     <section class="card" aria-labelledby="h-today">
@@ -364,8 +364,12 @@ function expand(p){
   }
   m=p.match(/^([^[]*)\[([^[\]]*)\](.*)$/);
   if(!m)return [p];
-  const [,pre,alt,post]=m,cut=pre.search(/\S+$/),head=cut<0?'':pre.slice(0,cut),tok=cut<0?pre:pre.slice(cut);
-  const tail=tok.length>alt.length?[head+tok.slice(0,-alt.length)+alt+post]:[];
+  const [,pre,alt,post]=m;
+  if(alt.includes('/'))return alt.split('/').flatMap(x=>expand(`${pre}[${x.trim()}]${post}`));
+  const cut=pre.search(/\S+$/),head=cut<0?'':pre.slice(0,cut),tok=cut<0?pre:pre.slice(cut);
+  if(/^(하다|되다|시키다)$/.test(alt)&&/.(하다|되다|시키다)$/.test(tok))return [pre+post,head+tok.replace(/(하다|되다|시키다)$/,alt)+post].flatMap(expand);
+  const at=tok.lastIndexOf(alt[0]);                          // 소용돌이치다[치게 하다]
+  const tail=at>0?[head+tok.slice(0,at)+alt+post]:tok.length>alt.length?[head+tok.slice(0,-alt.length)+alt+post]:[];
   return [pre+post,...tail,...(tail.length&&/^(하|되|시키)/.test(alt)?[]:[head+alt+post])].flatMap(expand);
 }
 const clean=s=>String(s??'').normalize('NFC').toLowerCase().replace(/[~…]\S*/g,' ').replace(/게 만들/g,'게 하').replace(/(^|\s)[ab](?=[가-힣\s]|$)[가-힣]*/g,' ').replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ\s]/g,' ').trim();
@@ -373,12 +377,23 @@ const JOSA=/(으로부터|로부터|에게서|에서|에게|으로|까지|부터
 /* 말 하나를 견줄 꼴로: 붙여 쓴 것, 조사를 뺀 것 */
 function forms(s){
   const tk=clean(s).split(/\s+/).filter(Boolean);
+  if(tk.length>1&&/^(을|를|에|에게|로|으로|와|과|의)$/.test(tk[0]))tk.shift();   // "(병 등)에 걸리다"에서 남은 조사
   if(!tk.length)return {tk,set:[]};
   const bare=tk.map((x,i)=>i<tk.length-1&&x.length>1?x.replace(JOSA,'')||x:x),set=[tk.join(''),bare.join('')];
   if(tk.length>1&&/^(대한|대해|대하여|관한|관하여|위한|위해)$/.test(tk[0]))set.push(bare.slice(1).join(''));
   return {tk,set:[...new Set(set)]};
 }
-const hit=(a,b)=>a.some(x=>{const X=bases(x);return b.some(y=>{for(const k of bases(y))if(X.has(k))return true;return false})});
+/* 문장 속에서는 능동과 수동이 바뀐 답도 같은 말로 본다: 투옥된=투옥하다, 새겨진=새기다 */
+function voices(s){
+  const out=new Set(bases(s));
+  [...out].forEach(k=>{
+    out.add(k.replace(/(.)(되|당하|받|시키)\|$/,'$1하|'));
+    const m=k.match(/^(.+[가-힣])지\|$/);
+    if(m&&jong(m[1])===0)pastStems(setJong(m[1],20)).forEach(t=>out.add(t+'|'));
+  });
+  return out;
+}
+const hit=(a,b,keys=bases)=>a.some(x=>{const X=keys(x);return b.some(y=>{for(const k of keys(y))if(X.has(k))return true;return false})});
 /* 뜻 묶음(; 로 나뉜 것)마다 맞는 답 목록 */
 const groupMemo=new Map();
 function groups(m){
@@ -387,18 +402,18 @@ function groups(m){
 }
 const NEG=/^(안|못|덜|잘못|거의|별로)$|않|없|말/, LIGHT=/^(하|되|있|없|두|주|만들|시키)(다|는|은|기)$|^(한|된|둔|준|만든)$/;
 /* 쓴 답(여러 개 써도 됨) 가운데 하나라도 목록의 말과 같으면 맞음 */
-function fits(ans,list){
+function fits(ans,list,keys){
   return splitTop(String(ans).replace(/[()[\]]/g,' '),/[,;/·]/).map(forms).some(a=>a.set.length&&list.some(v=>{
-    if(hit(a.set,v.set))return true;
+    if(hit(a.set,v.set,keys))return true;
     const extra=a.tk.length-v.tk.length;                       // "법을 제정하다"처럼 말을 더 붙인 답
-    return extra>0&&!LIGHT.test(v.tk.join(''))&&!a.tk.slice(0,extra).some(x=>NEG.test(x))&&hit(forms(a.tk.slice(extra).join(' ')).set,v.set);
+    return extra>0&&!LIGHT.test(v.tk.join(''))&&!a.tk.slice(0,extra).some(x=>NEG.test(x))&&hit(forms(a.tk.slice(extra).join(' ')).set,v.set,keys);
   }));
 }
 const matches=(ans,m)=>fits(ans,groups(m).flat());
 /* 문장 속 뜻: g와 같거나, 사전에서 g와 한 묶음인 말이면 맞음 */
 function matchesHere(ans,g,m){
   const here=groups(g).flat(),same=groups(m).filter(x=>x.some(v=>here.some(h=>hit(v.set,h.set))));
-  return fits(ans,[...here,...(same.length?same:groups(m)).flat()]);
+  return fits(ans,[...here,...(same.length?same:groups(m)).flat()],voices);
 }
 
 const $=s=>document.querySelector(s);
@@ -532,8 +547,11 @@ function renderHome(){
 /* ---------- 시험 진행 ----------
    write 뜻 쓰기 → mid 결과 → sent 문장 속 뜻 → retry 못 쓴 단어 다시 쓰기 → 끝 */
 const keep=()=>local.set('vocab.s',S);
+/* 하던 시험을 두고 다른 시험을 시작하거나 버려도, 푼 단어 기록은 남긴다 */
+function leave(){const s=S||local.get('vocab.s');if(s&&!s.end&&Object.keys(s.res).length)writeResults(s)}
 function start(ns,name,days){
   if(!ns.length)return;
+  leave();
   const base={};
   ns.forEach(n=>{const s=P.stats[n]||{};base[n]=[s.c||0,s.x||0]});
   S={id:'w'+Date.now().toString(36),name,days,all:shuffle(ns),queue:[],i:0,stage:'write',round:0,res:{},base,miss:[],left:[],once:[],sec:0};
@@ -622,7 +640,7 @@ function answer(){
     return stop(right?'ok':'bad',right?'맞았어요':a?'이 문장에서는 다른 뜻이에요':'이 문장에서는 이런 뜻이에요',ex.g,[ex.t,a&&!right?'내 답: '+a:'',`${w.w} · ${w.m}`],!right&&a?()=>{S.miss=S.miss.filter(x=>x!==n);keep()}:null);
   }
   if(stage==='write'){
-    S.res[n]={a,g:!a?'no':right?(slow?'slow':'ok'):'wait',t:Math.round((T.first??spent)/100)/10};
+    S.res[n]={a,g:!a?'no':right?(slow?'slow':'ok'):'wait',t:Math.round((T.first??spent)/100)/10,d:today()};
     keep();
     if(right)return pass(w,slow);
     return stop(a?'warn':'bad',a?'사전 뜻과 달라요. 비슷한 말인지는 끝나고 채점해요':'이런 뜻이에요',w.m,[a?'내 답: '+a:'']);
@@ -712,7 +730,7 @@ function pickSentences(){
   return shuffle([...a,...b]);
 }
 function showMid(){
-  if(S?.stage!=='mid')return;
+  if(S?.stage!=='mid'||S.end)return;
   const first=$('#mid').hidden,c=tally(S),w=weak(),ns=pickSentences().length;
   if(first)show('#mid');
   $('#h-mid').textContent=S.name+' · 뜻 쓰기 결과';
@@ -777,7 +795,8 @@ async function gradeRest(){
   const g=new Map((Array.isArray(out)?out:[]).filter(x=>['ok','vague','no'].includes(x?.g)).map(x=>[Number(x.n),x.g]));
   const same={};
   list.forEach(({n,a})=>{const r=s.res[n];if(r.g!=='wait')return;r.g=g.get(n)||'ask';if(r.g==='ok')Object.assign(same,withSame(n,a))});
-  if(s===S&&!s.end){keep();if(!$('#mid').hidden)showMid()}
+  if(s===S&&(!s.end||g.size))keep();
+  if(!$('#mid').hidden)showMid();else if(s===S&&s.end&&!$('#done').hidden)showDone();
   if(g.size)writeResults(s,{...s.extra,same});
 }
 
@@ -786,11 +805,11 @@ async function gradeRest(){
 async function writeResults(s,extra){
   const stats={},c={ok:0,slow:0,vague:0,no:0},day=today();
   for(const n in s.res){
-    const g=s.res[n].g,k=g in c?g:s.end?'no':null;
+    const r=s.res[n],k=r.g in c?r.g:s.end?'no':null;
     if(!k)continue;
     c[k]++;
     const ok=k==='ok'?1:0,[a,b]=s.base[n];
-    stats[n]={c:a+ok,x:b+1-ok,last:ok,d:day};
+    stats[n]={c:a+ok,x:b+1-ok,last:ok,d:r.d||day};
   }
   const done=Object.keys(stats).length;
   if(!done&&!extra)return true;
@@ -810,19 +829,22 @@ function finish(byHand){
     if(!byHand)s.extra.typed=Object.fromEntries(s.days.map(d=>[d,t]));
   }
   keep();
-  const saved=writeResults(s,s.extra),c=tally(s),nx=nextDays();
-  show('#done');
+  const saved=writeResults(s,s.extra);
+  show('#done');showDone();
+  ($('#nextSet').hidden?$('#toHome'):$('#nextSet')).focus({preventScroll:true});
+  return saved;
+}
+function showDone(){
+  const s=S,nx=nextDays();
   $('#h-done').textContent=s.days?`${dayName(s.days)} 끝!`:`${s.name} 끝!`;
-  const sc=$('#dScore');sc.textContent='';sc.append(String(c.ok||0),el('small',null,' / '+Object.keys(s.res).length));
+  const sc=$('#dScore');sc.textContent='';sc.append(String(tally(s).ok||0),el('small',null,' / '+Object.keys(s.res).length));
   $('#dNote').textContent=`처음에 바로 떠올려 쓴 단어 · ${Math.max(1,Math.round(s.sec/60))}분`;
   $('#nextSet').hidden=!nx;$('#nextOne').hidden=!(nx?.length>1);
   if(nx){$('#nextSet').textContent=`다음 세트 바로 시작 · ${dayName(nx)}`;$('#nextOne').textContent=`Day ${nx[0]}만`}
   const w=s.all.filter(n=>s.res[n]&&s.res[n].g!=='ok');
   $('#dListHead').textContent=w.length?'처음에 바로 못 쓴 단어예요. 내일부터 오답 노트에 나와요.':'';
   const ul=$('#dList');ul.textContent='';ul.hidden=!w.length;
-  w.forEach(n=>ul.append(wordRow(byN.get(n),{g:s.res[n].g in LABEL&&!/wait|ask/.test(s.res[n].g)?s.res[n].g:'no'})));
-  (nx?$('#nextSet'):$('#toHome')).focus({preventScroll:true});
-  return saved;
+  w.forEach(n=>{const g=s.res[n].g;ul.append(wordRow(byN.get(n),{g:g==='ask'?'no':g}))});
 }
 function goHome(){
   if(S&&!S.end){
@@ -864,7 +886,7 @@ tap('#startOne',()=>startDays(nextDays()?.slice(0,1)));
 tap('#startPicked',()=>{startDays([...picked].sort((a,b)=>a-b));picked.clear()});
 tap('#startWrong',()=>start(noteWords().ready.slice(0,NOTE_MAX).map(w=>w.n),'오답 노트',null));
 tap('#resumeGo',()=>{S=S||local.get('vocab.s');resume()});
-tap('#resumeDrop',()=>{S=null;local.set('vocab.s',null);renderHome()});
+tap('#resumeDrop',()=>{leave();S=null;local.set('vocab.s',null);renderHome()});
 $('#saveAgain').addEventListener('click',()=>{if(S)writeResults(S,S.extra)});
 $('#days').addEventListener('click',e=>{const b=e.target.closest('[data-day]');if(!b)return;const d=Number(b.dataset.day);picked.has(d)?picked.delete(d):picked.add(d);renderHome();$(`[data-day="${d}"]`).focus({preventScroll:true})});
 $('#clearPick').addEventListener('click',()=>{picked.clear();renderHome()});
